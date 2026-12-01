@@ -81,7 +81,12 @@ export function preparationItems({
   now = Date.now(),
   pages = [],
 }) {
-  const company = companyContext(sources),
+  const savedDeal = pages.find((page) => page.kind === 'deal' && !page.failure)?.payload?.data;
+  const savedOrganizationId =
+    savedDeal && String(savedDeal.id) === String(snapshot.deal_id)
+      ? String(idOf(savedDeal.org_id) ?? '') || null
+      : undefined;
+  const company = companyContext(sources, savedOrganizationId),
     group = groupNotice(company);
   const scope = state.scope?.organizationId === company.organizationId ? state.scope : null;
   const materials = dealMaterials(sources).materials;
@@ -307,13 +312,24 @@ export async function preparationAction(
     if (input.action === 'saveScope') {
       if (input.scope.kind === 'brand' && input.scope.brands.length !== 1)
         throw error('Para várias marcas, selecione o escopo de grupo.');
+      const savedDeal = pages.find((page) => page.kind === 'deal' && !page.failure)?.payload?.data;
+      const savedOrgId = String(idOf(savedDeal?.org_id) ?? '');
+      const currentOrgId = String(idOf(currentDeal.org_id) ?? '');
+      if (
+        savedDeal &&
+        (String(savedDeal.id) !== String(snapshot.deal_id) || savedOrgId !== currentOrgId)
+      ) {
+        throw conflict();
+      }
+      // Source text can rename org_id using a localized Pipedrive field label.
+      const organizationId = savedDeal ? savedOrgId || null : computed().company.organizationId;
       state.scope = {
         ...input.scope,
         brands: [...new Set(input.scope.brands)],
         domains: [
           ...new Set(input.scope.domains.map((d) => d.toLowerCase().replace(/^www\./, ''))),
         ],
-        organizationId: computed().company.organizationId,
+        organizationId,
         assignee,
         confirmedBy: user.email || user.id,
         confirmedAt: new Date().toISOString(),

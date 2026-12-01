@@ -85,6 +85,26 @@ test('JSONB key order does not create revisions or block a scope confirmation', 
   row.state = storedJson(row.state);
   assert.equal((await call(ctx, 'preparation')).revision, saved.revision);
 });
+test('scope confirmation uses the exact saved deal organization when display text has a different label', async () => {
+  const ctx = context();
+  ctx.sources = [{ ...sources[0], text: 'Título: Lume\nEmpresa vinculada: 250' }];
+  ctx.pages = [{ kind: 'deal', payload: { data: { id: 7, org_id: { value: 250 } } } }];
+  ctx.currentDeal.org_id = 250;
+  const first = await call(ctx, 'preparation');
+  const confirmed = await call(ctx, 'saveScope', {
+    revision: first.revision,
+    scope,
+    assigneeId: '9',
+  });
+  assert.equal(confirmed.scope.organizationId, '250');
+  ctx.currentDeal.org_id = 251;
+  await assert.rejects(
+    () => call(ctx, 'saveScope', { revision: confirmed.revision, scope, assigneeId: '9' }),
+    (e) => e.code === 'workflow_conflict',
+  );
+  assert.equal(ctx.db.tables.crm_preparation_workflows[0].state.scope.organizationId, '250');
+});
+
 test('fresh automatic facts do not conflict with scope save, but changed task evidence requires review', async () => {
   const ctx = context();
   const first = await call(ctx, 'preparation');

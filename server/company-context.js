@@ -57,9 +57,12 @@ function sourceDate(source) {
 // This is a read-only projection of named fields, never an inferred corporate
 // relationship. Organization identity is the CRM ID, not a brand/name match.
 // Notes stay attributed to the current card and do not become master data.
-export function companyContext(sources) {
+export function companyContext(sources, savedOrganizationId) {
   const dealSources = sources.filter((source) => source.kind === 'deal');
-  const linkedId = dealSources.map(organizationId).find(Boolean) || null;
+  const linkedId =
+    savedOrganizationId === undefined
+      ? dealSources.map(organizationId).find(Boolean) || null
+      : savedOrganizationId;
   const dealId = dealSources[0]?.recordId;
   const organization = sources.filter(
     (source) => source.kind === 'organization' && String(source.recordId) === linkedId,
